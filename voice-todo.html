@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Voice Todo</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    
+    body {
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+      background: linear-gradient(145deg, #0a0a0f 0%, #12121a 50%, #0d0d14 100%);
+      font-family: 'DM Sans', -apple-system, sans-serif;
+      padding: 40px 20px;
+      padding-top: max(40px, env(safe-area-inset-top));
+      padding-bottom: max(40px, env(safe-area-inset-bottom));
+      color: #e8e6e3;
+    }
+    
+    html {
+      height: -webkit-fill-available;
+    }
+    
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    
+    @keyframes fadeIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.05); opacity: 0.8; }
+    }
+    
+    @keyframes ripple {
+      0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
+      100% { box-shadow: 0 0 0 20px rgba(99, 102, 241, 0); }
+    }
+    
+    .header {
+      margin-bottom: 48px;
+      text-align: center;
+    }
+    
+    .header h1 {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: #6366f1;
+      margin-bottom: 16px;
+    }
+    
+    .header p {
+      font-size: 13px;
+      color: #5a5a6a;
+      font-weight: 400;
+    }
+    
+    .input-area {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 32px;
+      align-items: center;
+    }
+    
+    .input-wrapper {
+      flex: 1;
+      position: relative;
+    }
+    
+    .input-wrapper input {
+      width: 100%;
+      padding: 16px 20px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      color: #e8e6e3;
+      font-size: 16px; /* Prevents zoom on iOS */
+      font-family: 'DM Sans', sans-serif;
+    }
+    
+    .input-wrapper input::placeholder {
+      color: #4a4a5a;
+    }
+    
+    .input-wrapper input:focus {
+      outline: none;
+      border-color: rgba(99, 102, 241, 0.3);
+    }
+    
+    .mic-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.3s ease;
+    }
+    
+    .mic-btn:hover {
+      transform: scale(1.05);
+    }
+    
+    .mic-btn:active {
+      transform: scale(0.95);
+    }
+    
+    .mic-btn.listening {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      animation: ripple 1.5s infinite;
+    }
+    
+    .mic-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke: white;
+      stroke-width: 2;
+      fill: none;
+    }
+    
+    .transcript {
+      padding: 16px 20px;
+      background: rgba(99, 102, 241, 0.1);
+      border-radius: 12px;
+      margin-bottom: 24px;
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      display: none;
+    }
+    
+    .transcript.visible {
+      display: block;
+    }
+    
+    .transcript-inner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .transcript-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+    
+    .transcript.listening .transcript-dot {
+      animation: pulse 1s infinite;
+    }
+    
+    .transcript-text {
+      font-size: 13px;
+      color: #a5a5b5;
+      font-style: italic;
+    }
+    
+    .commands {
+      padding: 16px 20px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 12px;
+      margin-bottom: 32px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    
+    .commands-title {
+      font-size: 11px;
+      font-family: 'Space Mono', monospace;
+      color: #5a5a6a;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    
+    .commands-list {
+      font-size: 13px;
+      color: #7a7a8a;
+      line-height: 1.6;
+    }
+    
+    .commands-list span {
+      color: #6366f1;
+    }
+    
+    .todo-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    
+    .todo-item {
+      display: flex;
+      align-items: center;
+      padding: 16px 20px;
+      border-radius: 10px;
+      gap: 16px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      animation: fadeSlideIn 0.4s ease both;
+    }
+    
+    .todo-item:hover, .todo-item:active {
+      transform: translateX(4px);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    
+    .todo-index {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: #4a4a5a;
+      width: 20px;
+      flex-shrink: 0;
+    }
+    
+    .checkbox {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+    
+    .checkbox:hover {
+      transform: scale(1.1);
+    }
+    
+    .checkbox.checked {
+      border-color: #6366f1;
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    }
+    
+    .checkbox svg {
+      width: 12px;
+      height: 12px;
+      stroke: white;
+      stroke-width: 3;
+      fill: none;
+      display: none;
+    }
+    
+    .checkbox.checked svg {
+      display: block;
+    }
+    
+    .todo-text {
+      flex: 1;
+      font-size: 15px;
+      color: #e8e6e3;
+      transition: all 0.3s ease;
+    }
+    
+    .todo-item.completed .todo-text {
+      color: #5a5a6a;
+      text-decoration: line-through;
+    }
+    
+    .delete-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+      color: #5a5a6a;
+      opacity: 0.3;
+      transition: all 0.2s ease;
+    }
+    
+    .todo-item:hover .delete-btn,
+    .todo-item:active .delete-btn {
+      opacity: 1;
+    }
+    
+    .delete-btn:hover {
+      color: #ef4444;
+    }
+    
+    .delete-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #4a4a5a;
+    }
+    
+    .empty-state p:first-child {
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+    
+    .empty-state p:last-child {
+      font-size: 13px;
+    }
+    
+    .clear-btn {
+      margin-top: 32px;
+      width: 100%;
+      padding: 14px;
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      color: #5a5a6a;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: 'DM Sans', sans-serif;
+      display: none;
+    }
+    
+    .clear-btn.visible {
+      display: block;
+    }
+    
+    .clear-btn:hover {
+      border-color: rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+    }
+    
+    .footer {
+      text-align: center;
+      margin-top: 48px;
+      font-size: 11px;
+      color: #3a3a4a;
+      font-family: 'Space Mono', monospace;
+    }
+    
+    .not-supported {
+      padding: 16px 20px;
+      background: rgba(239, 68, 68, 0.1);
+      border-radius: 12px;
+      margin-bottom: 24px;
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      font-size: 13px;
+      color: #ef4444;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Voice Todo</h1>
+      <p id="counter">0 of 0 completed</p>
+    </div>
+    
+    <div class="input-area">
+      <div class="input-wrapper">
+        <input type="text" id="todoInput" placeholder="Add a task..." autocomplete="off">
+      </div>
+      <button class="mic-btn" id="micBtn">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+      </button>
+    </div>
+    
+    <div class="not-supported" id="notSupported">
+      Voice recognition requires Safari on iOS or Chrome on other devices.
+    </div>
+    
+    <div class="transcript" id="transcript">
+      <div class="transcript-inner">
+        <div class="transcript-dot"></div>
+        <span class="transcript-text" id="transcriptText">Listening...</span>
+      </div>
+    </div>
+    
+    <div class="commands">
+      <p class="commands-title">Voice Commands</p>
+      <p class="commands-list">
+        <span>"Add [task]"</span> · 
+        <span>"Complete [#]"</span> · 
+        <span>"Delete [#]"</span> · 
+        <span>"Clear completed"</span>
+      </p>
+    </div>
+    
+    <div class="todo-list" id="todoList"></div>
+    
+    <div class="empty-state" id="emptyState">
+      <p>No tasks yet</p>
+      <p>Type or use voice to add one</p>
+    </div>
+    
+    <button class="clear-btn" id="clearBtn">Clear completed</button>
+    
+    <p class="footer">Press mic button or type to add tasks</p>
+  </div>
+
+  <script>
+    // State
+    let todos = [];
+    let isListening = false;
+    let recognition = null;
+    
+    // DOM Elements
+    const todoInput = document.getElementById('todoInput');
+    const micBtn = document.getElementById('micBtn');
+    const transcript = document.getElementById('transcript');
+    const transcriptText = document.getElementById('transcriptText');
+    const todoList = document.getElementById('todoList');
+    const emptyState = document.getElementById('emptyState');
+    const clearBtn = document.getElementById('clearBtn');
+    const counter = document.getElementById('counter');
+    const notSupported = document.getElementById('notSupported');
+    
+    // Load from localStorage
+    function loadTodos() {
+      const saved = localStorage.getItem('voiceTodos');
+      if (saved) {
+        todos = JSON.parse(saved);
+      }
+      render();
+    }
+    
+    // Save to localStorage
+    function saveTodos() {
+      localStorage.setItem('voiceTodos', JSON.stringify(todos));
+    }
+    
+    // Initialize Speech Recognition
+    function initSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      
+      if (!SpeechRecognition) {
+        notSupported.style.display = 'block';
+        micBtn.style.opacity = '0.5';
+        return false;
+      }
+      
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+      
+      recognition.onresult = (event) => {
+        const current = event.resultIndex;
+        const result = event.results[current];
+        const text = result[0].transcript;
+        
+        transcriptText.textContent = text;
+        
+        if (result.isFinal) {
+          processVoiceCommand(text);
+        }
+      };
+      
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove('listening');
+        transcript.classList.remove('visible', 'listening');
+      };
+      
+      recognition.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
+        isListening = false;
+        micBtn.classList.remove('listening');
+        transcript.classList.remove('visible', 'listening');
+      };
+      
+      return true;
+    }
+    
+    // Process voice commands
+    function processVoiceCommand(text) {
+      const lower = text.toLowerCase().trim();
+      
+      // Command: "add [task]" or "new [task]"
+      if (lower.startsWith('add ') || lower.startsWith('new ')) {
+        const task = text.slice(4).trim();
+        if (task) addTodo(task);
+        return;
+      }
+      
+      // Command: "complete [number]" or "done [number]"
+      if (lower.startsWith('complete ') || lower.startsWith('done ')) {
+        const num = parseInt(lower.split(' ')[1]);
+        if (!isNaN(num)) toggleTodoByIndex(num - 1);
+        return;
+      }
+      
+      // Command: "delete [number]" or "remove [number]"
+      if (lower.startsWith('delete ') || lower.startsWith('remove ')) {
+        const num = parseInt(lower.split(' ')[1]);
+        if (!isNaN(num)) deleteTodoByIndex(num - 1);
+        return;
+      }
+      
+      // Command: "clear completed"
+      if (lower.includes('clear completed') || lower.includes('clear done')) {
+        clearCompleted();
+        return;
+      }
+      
+      // Default: treat as new task
+      if (text.trim()) {
+        addTodo(text.trim());
+      }
+    }
+    
+    // Toggle listening
+    function toggleListening() {
+      if (!recognition) {
+        alert('Speech recognition not supported. Try Safari on iOS or Chrome on desktop.');
+        return;
+      }
+      
+      if (isListening) {
+        recognition.stop();
+      } else {
+        transcriptText.textContent = 'Listening...';
+        transcript.classList.add('visible', 'listening');
+        micBtn.classList.add('listening');
+        recognition.start();
+        isListening = true;
+      }
+    }
+    
+    // Add todo
+    function addTodo(text) {
+      if (!text.trim()) return;
+      todos.push({
+        id: Date.now(),
+        text: text.trim(),
+        completed: false
+      });
+      saveTodos();
+      render();
+    }
+    
+    // Toggle todo
+    function toggleTodo(id) {
+      todos = todos.map(todo =>
+        todo.id === id ? { ...todo, completed: !todo.completed } : todo
+      );
+      saveTodos();
+      render();
+    }
+    
+    function toggleTodoByIndex(index) {
+      if (index >= 0 && index < todos.length) {
+        toggleTodo(todos[index].id);
+      }
+    }
+    
+    // Delete todo
+    function deleteTodo(id) {
+      todos = todos.filter(todo => todo.id !== id);
+      saveTodos();
+      render();
+    }
+    
+    function deleteTodoByIndex(index) {
+      if (index >= 0 && index < todos.length) {
+        deleteTodo(todos[index].id);
+      }
+    }
+    
+    // Clear completed
+    function clearCompleted() {
+      todos = todos.filter(todo => !todo.completed);
+      saveTodos();
+      render();
+    }
+    
+    // Render
+    function render() {
+      const completedCount = todos.filter(t => t.completed).length;
+      const totalCount = todos.length;
+      
+      // Update counter
+      counter.textContent = `${completedCount} of ${totalCount} completed`;
+      
+      // Update clear button
+      clearBtn.textContent = `Clear ${completedCount} completed task${completedCount !== 1 ? 's' : ''}`;
+      clearBtn.classList.toggle('visible', completedCount > 0);
+      
+      // Update empty state
+      emptyState.style.display = totalCount === 0 ? 'block' : 'none';
+      
+      // Render todos
+      todoList.innerHTML = todos.map((todo, index) => `
+        <div class="todo-item ${todo.completed ? 'completed' : ''}" data-id="${todo.id}" style="animation-delay: ${index * 0.05}s">
+          <span class="todo-index">${index + 1}.</span>
+          <button class="checkbox ${todo.completed ? 'checked' : ''}" onclick="toggleTodo(${todo.id})">
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </button>
+          <span class="todo-text">${escapeHtml(todo.text)}</span>
+          <button class="delete-btn" onclick="deleteTodo(${todo.id})">
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      `).join('');
+    }
+    
+    // Escape HTML
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+    
+    // Event Listeners
+    todoInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        addTodo(todoInput.value);
+        todoInput.value = '';
+      }
+    });
+    
+    micBtn.addEventListener('click', toggleListening);
+    clearBtn.addEventListener('click', clearCompleted);
+    
+    // Initialize
+    initSpeechRecognition();
+    loadTodos();
+  </script>
+</body>
+</html>
